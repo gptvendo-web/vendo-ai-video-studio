@@ -33,19 +33,108 @@ main{min-width:0}.welcome{display:flex;justify-content:space-between;align-items
 <div class="field"><label>نام برند / مجموعه</label><input name="brand_name" placeholder="مثلاً SAM COFFEE ROASTERS" required></div>
 <div class="field"><label>لینک سایت یا منو</label><input name="website_url" type="url" placeholder="https://example.com/menu" required></div>
 <div class="field full"><label>ویدئوی مرجع</label><input name="reference_video" type="file" accept="video/*" required></div>
-</div><p class="muted">ویدئوی مرجع برای تحلیل و بازسازی ساختار صحنه‌ها استفاده خواهد شد. در این نسخه، فایل ذخیره می‌شود اما تحلیل AI هنوز به سرویس بیرونی متصل نشده است.</p><button class="btn" type="submit">ساخت پروژه</button><div id="message" class="toast"></div></form></section>
-<section class="panel"><div class="panelhead"><h2>پروژه‌های اخیر</h2><button class="btn ghost" onclick="refresh()">بروزرسانی</button></div><div id="projects" class="projectlist"><div class="empty">در حال دریافت پروژه‌ها…</div></div></section>
+</div><p class="muted">ویدئوی مرجع برای تحلیل و بازسازی ساختار صحنه‌ها استفاده خواهد شد. در این نسخه، فایل ذخیره می‌شود اما تحلیل AI هنوز به سرویس بیرونی متصل نشده است.</p><button class="btn" type="submit">ساخت پروژه</button><div id="message" class="toast" role="status" aria-live="polite"></div></form></section>
+<section class="panel"><div class="panelhead"><h2>پروژه‌های اخیر</h2><button class="btn ghost" type="button" onclick="refresh()">بروزرسانی</button></div><div id="projects" class="projectlist"><div class="empty">در حال دریافت پروژه‌ها…</div></div></section>
 <section class="panel"><div class="panelhead"><h2>فضای کار پروژه</h2><span class="chip">ویرایش و بازبینی</span></div><div id="detail" class="empty">برای مشاهده جزئیات، یک پروژه را انتخاب کنید.</div></section>
 </main></div><div class="footer">VENDO AI VIDEO STUDIO · Responsive web workspace</div></div>
 <script>
+'use strict';
 const API=(new URLSearchParams(location.search).get('api')||location.origin).replace(/\/$/,'');
 const $=s=>document.querySelector(s);
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function refresh(){try{let r=await fetch(API+'/api/projects');if(!r.ok)throw Error();let rows=await r.json();$('#count').textContent=fa(rows.length);$('#projects').innerHTML=rows.length?rows.map(p=>`<article class="project"><div class="projecttop"><span class="status">${esc(p.status||'جدید')}</span><span class="muted">${new Date(p.created_at).toLocaleDateString('fa-IR')}</span></div><h3>${esc(p.brand_name)}</h3><p>${esc(p.website_url)}</p><div class="actions"><button class="btn secondary" onclick="openProject('${p.id}')">باز کردن پروژه</button></div></article>`).join(''):'<div class="empty">هنوز پروژه‌ای نساخته‌اید.</div>'}catch(e){$('#projects').innerHTML='<div class="empty">سرور متصل نیست. برای استفاده چنددستگاهی، Backend باید روی هاست آنلاین اجرا شود و آدرس API آن در تنظیمات این صفحه قرار بگیرد.</div>'}}
-$('#createForm').addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target);$('#message').textContent='در حال بارگذاری و ساخت پروژه…';try{let r=await fetch(API+'/api/projects',{method:'POST',body:f});let d=await r.json();if(!r.ok)throw Error(d.detail||'خطا');$('#message').textContent='پروژه با موفقیت ساخته شد.';await refresh();openProject(d.id)}catch(err){$('#message').textContent='ساخت پروژه انجام نشد: '+err.message}});
-async function openProject(id){try{let r=await fetch(API+'/api/projects/'+id),p=await r.json();$('#detail').className='';$('#detail').innerHTML=`<div class="detailgrid"><div><h3>${esc(p.brand_name)}</h3><p class="muted">${esc(p.website_url)}</p><video class="video" controls src="${API+esc(p.reference_video)}"></video><div class="muted">وضعیت: ${esc(p.status)} · تأیید: ${esc(p.approval_status)}</div><label style="margin-top:16px">سناریو و سکانس‌ها (JSON قابل ویرایش)</label><textarea id="scenes">${esc(JSON.stringify(p.scenes?.length?p.scenes:[{scene:1,start:0,end:5,description:"شرح سکانس",camera:"حرکت دوربین",lighting:"نورپردازی",replace:["logo","product","text"],prompt:"پرامپت تولید این سکانس"}],null,2))}</textarea><div class="actions"><button class="btn secondary" onclick="saveScenes('${id}')">ذخیره سکانس‌ها</button><button class="btn secondary" onclick="approve('${id}')">تأیید مرحله بازبینی</button></div><div id="result" class="toast"></div></div><div><h3>محصولات منو</h3><div id="menu">${(p.menu_items||[]).length?p.menu_items.map(m=>`<div class="menuitem">${m.image_url?`<img src="${esc(m.image_url)}" alt="">`:''}<div><b>${esc(m.name)}</b><small>${esc(m.price_text||'قیمت ثبت نشده')}</small></div></div>`).join(''):'<div class="empty">هنوز محصولی اضافه نشده است.</div>'}</div><div class="actions"><button class="btn ghost" onclick="importSample('${id}')">افزودن ۵ محصول نمونه سام کافه</button></div><p class="muted">اطلاعات و قیمت‌ها را پیش از استفاده در خروجی نهایی بررسی کنید.</p></div></div>`}catch(e){$('#detail').textContent='خطا در دریافت پروژه.'}}
-async function saveScenes(id){try{let scenes=JSON.parse($('#scenes').value);let r=await fetch(API+'/api/projects/'+id+'/scenes',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenes})});let d=await r.json();$('#result').textContent=r.ok?'سکانس‌ها ذخیره شدند.':'خطا: '+d.detail}catch(e){$('#result').textContent='ساختار JSON معتبر نیست.'}}
-async function approve(id){let r=await fetch(API+'/api/projects/'+id+'/approve',{method:'POST'}),d=await r.json();$('#result').textContent=r.ok?'مرحله بازبینی تأیید شد.':'خطا: '+d.detail;refresh()}
-async function importSample(id){let r=await fetch(API+'/api/projects/'+id+'/import-samcoffee-sample',{method:'POST'}),d=await r.json();if(r.ok){$('#result').textContent='محصولات نمونه وارد شدند.';openProject(id)}else $('#result').textContent='خطا: '+d.detail}
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});\nrefresh();\n</script></body></html>
+
+async function refresh(){
+  try{
+    const r=await fetch(API+'/api/projects');
+    if(!r.ok) throw new Error('دریافت پروژه‌ها ناموفق بود');
+    const rows=await r.json();
+    $('#count').textContent=fa(rows.length);
+    $('#projects').innerHTML=rows.length
+      ? rows.map(p=>`<article class="project"><div class="projecttop"><span class="status">${esc(p.status||'جدید')}</span><span class="muted">${new Date(p.created_at).toLocaleDateString('fa-IR')}</span></div><h3>${esc(p.brand_name)}</h3><p>${esc(p.website_url)}</p><div class="actions"><button class="btn secondary" type="button" onclick="openProject('${p.id}')">باز کردن پروژه</button></div></article>`).join('')
+      : '<div class="empty">هنوز پروژه‌ای نساخته‌اید.</div>';
+  }catch(e){
+    $('#projects').innerHTML=`<div class="empty">سرور متصل نیست.
+    برای استفاده چنددستگاهی، Backend باید روی هاست آنلاین اجرا شود و آدرس API آن در تنظیمات این صفحه قرار بگیرد.</div>`;
+  }
+}
+
+$('#createForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const form=e.currentTarget;
+  const submitButton=form.querySelector('button[type="submit"]');
+  const message=$('#message');
+  if(submitButton.disabled) return;
+  const file=form.elements.reference_video.files[0];
+  if(!file){message.textContent='لطفاً ویدئوی مرجع را انتخاب کن.';return;}
+  submitButton.disabled=true;
+  submitButton.textContent='در حال ساخت پروژه…';
+  message.textContent='در حال بارگذاری و ساخت پروژه…';
+  try{
+    const response=await fetch(API+'/api/projects',{method:'POST',body:new FormData(form)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.detail||`خطای سرور (${response.status})`);
+    message.textContent='پروژه با موفقیت ساخته شد.';
+    form.reset();
+    await refresh();
+    if(data.id) await openProject(data.id);
+  }catch(err){
+    message.textContent='ساخت پروژه انجام نشد: '+(err.message||'خطای نامشخص');
+  }finally{
+    submitButton.disabled=false;
+    submitButton.textContent='ساخت پروژه';
+  }
+});
+
+async function openProject(id){
+  try{
+    const r=await fetch(API+'/api/projects/'+encodeURIComponent(id));
+    const p=await r.json();
+    if(!r.ok) throw new Error(p.detail||'خطا در دریافت پروژه');
+    $('#detail').className='';
+    $('#detail').innerHTML=`<div class="detailgrid"><div><h3>${esc(p.brand_name)}</h3><p class="muted">${esc(p.website_url)}</p><video class="video" controls src="${API+esc(p.reference_video)}"></video><div class="muted">وضعیت: ${esc(p.status)} · تأیید: ${esc(p.approval_status)}</div><label style="margin-top:16px">سناریو و سکانس‌ها (JSON قابل ویرایش)</label><textarea id="scenes">${esc(JSON.stringify(p.scenes?.length?p.scenes:[{scene:1,start:0,end:5,description:"شرح سکانس",camera:"حرکت دوربین",lighting:"نورپردازی",replace:["logo","product","text"],prompt:"پرامپت تولید این سکانس"}],null,2))}</textarea><div class="actions"><button class="btn secondary" type="button" onclick="saveScenes('${id}')">ذخیره سکانس‌ها</button><button class="btn secondary" type="button" onclick="approve('${id}')">تأیید مرحله بازبینی</button></div><div id="result" class="toast"></div></div><div><h3>محصولات منو</h3><div id="menu">${(p.menu_items||[]).length?p.menu_items.map(m=>`<div class="menuitem">${m.image_url?`<img src="${esc(m.image_url)}" alt="">`:''}<div><b>${esc(m.name)}</b><small>${esc(m.price_text||'قیمت ثبت نشده')}</small></div></div>`).join(''):'<div class="empty">هنوز محصولی اضافه نشده است.</div>'}</div><div class="actions"><button class="btn ghost" type="button" onclick="importSample('${id}')">افزودن ۵ محصول نمونه سام کافه</button></div><p class="muted">اطلاعات و قیمت‌ها را پیش از استفاده در خروجی نهایی بررسی کنید.</p></div></div>`;
+  }catch(e){
+    $('#detail').textContent='خطا در دریافت پروژه: '+e.message;
+  }
+}
+
+async function saveScenes(id){
+  try{
+    const scenes=JSON.parse($('#scenes').value);
+    const r=await fetch(API+'/api/projects/'+encodeURIComponent(id)+'/scenes',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenes})});
+    const d=await r.json();
+    $('#result').textContent=r.ok?'سکانس‌ها ذخیره شدند.':'خطا: '+(d.detail||'ذخیره انجام نشد');
+  }catch(e){
+    $('#result').textContent='ساختار JSON معتبر نیست یا ارتباط با سرور برقرار نشد.';
+  }
+}
+
+async function approve(id){
+  try{
+    const r=await fetch(API+'/api/projects/'+encodeURIComponent(id)+'/approve',{method:'POST'});
+    const d=await r.json();
+    $('#result').textContent=r.ok?'مرحله بازبینی تأیید شد.':'خطا: '+(d.detail||'تأیید انجام نشد');
+    await refresh();
+  }catch(e){
+    $('#result').textContent='ارتباط با سرور برقرار نشد.';
+  }
+}
+
+async function importSample(id){
+  try{
+    const r=await fetch(API+'/api/projects/'+encodeURIComponent(id)+'/import-samcoffee-sample',{method:'POST'});
+    const d=await r.json();
+    if(r.ok){$('#result').textContent='محصولات نمونه وارد شدند.';await openProject(id);}
+    else $('#result').textContent='خطا: '+(d.detail||'وارد کردن محصولات انجام نشد');
+  }catch(e){
+    $('#result').textContent='ارتباط با سرور برقرار نشد.';
+  }
+}
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+refresh();
+</script>
+</body>
+</html>
